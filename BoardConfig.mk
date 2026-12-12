@@ -9,9 +9,6 @@ include vendor/xiaomi/miuicamera-sunny/BoardConfigVendor.mk
 
 MIUICAMERA_PATH := device/xiaomi/miuicamera-sunny
 
-# Malloc
-MALLOC_SVELTE := true
-
 # Properties
 TARGET_SYSTEM_PROP += $(MIUICAMERA_PATH)/system.prop
 
