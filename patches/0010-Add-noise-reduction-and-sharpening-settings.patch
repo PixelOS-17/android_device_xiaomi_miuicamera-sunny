@@ -1,0 +1,169 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Ashwin Devi Srinivasan <ashwin@ashds.dev>
+Date: Thu, 17 Dec 2026 10:52:13 +0400
+Subject: [PATCH] Add noise reduction and sharpening settings
+
+MIUI Camera never sets the noise reduction and edge modes, so every
+request keeps the HAL's default for them. Add a checkbox for each to
+the general settings. Turning one off sets its mode to off in preview,
+photo and video requests. Both start checked, which leaves the requests
+unchanged.
+---
+ .../settings/CameraPreferenceFragment.smali   | 40 +++++++++++++++++
+ .../camera2/CaptureRequestBuilder.smali       | 44 +++++++++++++++++++
+ .../com/android/camera2/MiCamera2.smali       |  8 ++++
+ 3 files changed, 92 insertions(+)
+
+diff --git a/smali/com/android/camera/fragment/settings/CameraPreferenceFragment.smali b/smali/com/android/camera/fragment/settings/CameraPreferenceFragment.smali
+index 56f678db..7ea93446 100644
+--- a/smali/com/android/camera/fragment/settings/CameraPreferenceFragment.smali
++++ b/smali/com/android/camera/fragment/settings/CameraPreferenceFragment.smali
+@@ -861,6 +861,18 @@
+     invoke-virtual {p0, v0, v2, v1, v9}, Lcom/android/camera/fragment/settings/BasePreferenceFragment;->addPreference(Landroidx/preference/PreferenceGroup;Ljava/lang/String;II)V
+ 
+     :cond_a
++    const-string/jumbo v1, "pref_camera_noise_reduction_key"
++
++    const-string v2, "Noise reduction"
++
++    invoke-direct {p0, v0, v1, v2}, Lcom/android/camera/fragment/settings/CameraPreferenceFragment;->addProcessingPreference(Landroidx/preference/PreferenceCategory;Ljava/lang/String;Ljava/lang/String;)V
++
++    const-string/jumbo v1, "pref_camera_sharpening_key"
++
++    const-string v2, "Sharpening"
++
++    invoke-direct {p0, v0, v1, v2}, Lcom/android/camera/fragment/settings/CameraPreferenceFragment;->addProcessingPreference(Landroidx/preference/PreferenceCategory;Ljava/lang/String;Ljava/lang/String;)V
++
+     const v5, 0x7f120664
+ 
+     const v6, 0x7f12066d
+@@ -2421,6 +2433,34 @@
+     return-void
+ .end method
+ 
++.method private addProcessingPreference(Landroidx/preference/PreferenceCategory;Ljava/lang/String;Ljava/lang/String;)V
++    .locals 2
++
++    new-instance v0, Landroidx/preference/CheckBoxPreference;
++
++    invoke-virtual {p0}, Landroidx/fragment/app/Fragment;->getContext()Landroid/content/Context;
++
++    move-result-object v1
++
++    invoke-direct {v0, v1}, Landroidx/preference/CheckBoxPreference;-><init>(Landroid/content/Context;)V
++
++    invoke-virtual {v0, p2}, Landroidx/preference/Preference;->setKey(Ljava/lang/String;)V
++
++    invoke-virtual {v0, p3}, Landroidx/preference/Preference;->setTitle(Ljava/lang/CharSequence;)V
++
++    const/4 v1, 0x0
++
++    invoke-virtual {v0, v1}, Landroidx/preference/Preference;->setPersistent(Z)V
++
++    const/4 v1, 0x1
++
++    invoke-virtual {v0, v1}, Landroidx/preference/TwoStatePreference;->setChecked(Z)V
++
++    invoke-virtual {p1, v0}, Landroidx/preference/PreferenceGroup;->addPreference(Landroidx/preference/Preference;)Z
++
++    return-void
++.end method
++
+ .method private addQuickPreferences()V
+     .locals 9
+ 
+diff --git a/smali_classes2/com/android/camera2/CaptureRequestBuilder.smali b/smali_classes2/com/android/camera2/CaptureRequestBuilder.smali
+index aea5eb46..2a89c919 100644
+--- a/smali_classes2/com/android/camera2/CaptureRequestBuilder.smali
++++ b/smali_classes2/com/android/camera2/CaptureRequestBuilder.smali
+@@ -3867,6 +3867,50 @@
+     return-void
+ .end method
+ 
++.method public static applyProcessing(Landroid/hardware/camera2/CaptureRequest$Builder;)V
++    .locals 4
++
++    invoke-static {}, Lcom/android/camera/data/DataRepository;->dataItemGlobal()Lcom/android/camera/data/data/global/DataItemGlobal;
++
++    move-result-object v0
++
++    const/4 v1, 0x0
++
++    invoke-static {v1}, Ljava/lang/Integer;->valueOf(I)Ljava/lang/Integer;
++
++    move-result-object v1
++
++    const/4 v2, 0x1
++
++    const-string/jumbo v3, "pref_camera_noise_reduction_key"
++
++    invoke-virtual {v0, v3, v2}, Lcom/android/camera/data/data/DataItemBase;->getBoolean(Ljava/lang/String;Z)Z
++
++    move-result v3
++
++    if-nez v3, :cond_0
++
++    sget-object v3, Landroid/hardware/camera2/CaptureRequest;->NOISE_REDUCTION_MODE:Landroid/hardware/camera2/CaptureRequest$Key;
++
++    invoke-virtual {p0, v3, v1}, Landroid/hardware/camera2/CaptureRequest$Builder;->set(Landroid/hardware/camera2/CaptureRequest$Key;Ljava/lang/Object;)V
++
++    :cond_0
++    const-string/jumbo v3, "pref_camera_sharpening_key"
++
++    invoke-virtual {v0, v3, v2}, Lcom/android/camera/data/data/DataItemBase;->getBoolean(Ljava/lang/String;Z)Z
++
++    move-result v0
++
++    if-nez v0, :cond_1
++
++    sget-object v0, Landroid/hardware/camera2/CaptureRequest;->EDGE_MODE:Landroid/hardware/camera2/CaptureRequest$Key;
++
++    invoke-virtual {p0, v0, v1}, Landroid/hardware/camera2/CaptureRequest$Builder;->set(Landroid/hardware/camera2/CaptureRequest$Key;Ljava/lang/Object;)V
++
++    :cond_1
++    return-void
++.end method
++
+ .method public static applyPureViewEnabled(Landroid/hardware/camera2/CaptureRequest$Builder;ILcom/android/camera2/CameraCapabilities;Lcom/android/camera2/CameraConfigs;)V
+     .locals 0
+ 
+diff --git a/smali_classes2/com/android/camera2/MiCamera2.smali b/smali_classes2/com/android/camera2/MiCamera2.smali
+index 8d9864b9..21fbe7f0 100644
+--- a/smali_classes2/com/android/camera2/MiCamera2.smali
++++ b/smali_classes2/com/android/camera2/MiCamera2.smali
+@@ -1244,6 +1244,8 @@
+     .locals 3
+ 
+     .line 1
++    invoke-static {p1}, Lcom/android/camera2/CaptureRequestBuilder;->applyProcessing(Landroid/hardware/camera2/CaptureRequest$Builder;)V
++
+     sget-object v0, Landroid/hardware/camera2/CaptureRequest;->CONTROL_MODE:Landroid/hardware/camera2/CaptureRequest$Key;
+ 
+     const/4 v1, 0x1
+@@ -3239,6 +3241,8 @@
+ 
+     .line 1
+     :cond_0
++    invoke-static {p1}, Lcom/android/camera2/CaptureRequestBuilder;->applyProcessing(Landroid/hardware/camera2/CaptureRequest$Builder;)V
++
+     sget-object v0, Landroid/hardware/camera2/CaptureRequest;->CONTROL_MODE:Landroid/hardware/camera2/CaptureRequest$Key;
+ 
+     const/4 v1, 0x1
+@@ -5711,6 +5715,8 @@
+     .line 10
+     :cond_3
+     :goto_0
++    invoke-static {p1}, Lcom/android/camera2/CaptureRequestBuilder;->applyProcessing(Landroid/hardware/camera2/CaptureRequest$Builder;)V
++
+     iget-object v0, p0, Lcom/android/camera2/MiCamera2;->mSessionConfigs:Lcom/android/camera2/CaptureSessionConfigurations;
+ 
+     invoke-static {p1, v0}, Lcom/android/camera2/CaptureRequestBuilder;->applySessionParameters(Landroid/hardware/camera2/CaptureRequest$Builder;Lcom/android/camera2/CaptureSessionConfigurations;)V
+@@ -12215,6 +12221,8 @@
+     .locals 2
+ 
+     .line 1
++    invoke-static {p1}, Lcom/android/camera2/CaptureRequestBuilder;->applyProcessing(Landroid/hardware/camera2/CaptureRequest$Builder;)V
++
+     invoke-virtual {p0, p1}, Lcom/android/camera2/MiCamera2;->applySettingsForJpeg(Landroid/hardware/camera2/CaptureRequest$Builder;)V
+ 
+     .line 2
